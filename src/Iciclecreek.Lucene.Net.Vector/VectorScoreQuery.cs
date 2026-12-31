@@ -8,6 +8,7 @@ namespace Iciclecreek.Lucene.Net.Vector;
 /// A query that re-scores documents matched by a filter query using cosine similarity
 /// between a query vector and vectors stored as BinaryDocValuesField.
 /// No top-K or HNSW — the filter sub-query controls which docs match, cosine controls ranking.
+/// A document scores as it does in <see cref="VectorQuery"/> (<see cref="SearchResult.Score"/>), so one cutoff serves both.
 /// </summary>
 public class VectorScoreQuery : CustomScoreQuery
 {
@@ -66,7 +67,8 @@ public class VectorScoreQuery : CustomScoreQuery
 
             var docVector = VectorSerializer.FromBytesRef(bytesRef);
             var similarity = VectorMath.CosineSimilarity(_queryVector, docVector, _queryNorm);
-            return (similarity + 1f) / 2f;
+            // The score the other queries give a document at this distance.
+            return new SearchResult(doc, 1f - similarity).Score;
         }
     }
 }
