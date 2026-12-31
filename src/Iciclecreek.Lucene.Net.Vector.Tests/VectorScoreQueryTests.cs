@@ -50,6 +50,27 @@ public class VectorScoreQueryTests : VectorQueryTestBase
     }
 
     [Test]
+    public void VectorScoreQuery_ScoresADocumentAsVectorQueryDoes()
+    {
+        IndexDocuments(
+            ("same", Normalize(new float[] { 1f, 0f, 0f, 0f }), null),
+            ("near", Normalize(new float[] { 0.8f, 0.6f, 0f, 0f }), null),
+            ("half", Normalize(new float[] { 0.5f, 0.5f, 0.7f, 0f }), null),
+            ("away", Normalize(new float[] { -0.6f, 0f, 0.8f, 0f }), null));
+
+        using var reader = DirectoryReader.Open(_directory);
+        var searcher = new IndexSearcher(reader);
+        var vector = Normalize(new float[] { 1f, 0f, 0f, 0f });
+        float[] ScoresOf(Query query) => searcher.Search(query, 10).ScoreDocs.OrderBy(d => d.Doc).Select(d => d.Score).ToArray();
+
+        var rescored = ScoresOf(new VectorScoreQuery(new MatchAllDocsQuery(), "embedding", vector));
+
+        Assert.That(rescored, Has.Length.EqualTo(4));
+        Assert.That(rescored, Is.EqualTo(ScoresOf(new VectorQuery("embedding", vector, 10, reader))).Within(0.0001f));
+        Assert.That(rescored, Is.EqualTo(ScoresOf(new CosineVectorQuery("embedding", vector, 10, reader))).Within(0.0001f));
+    }
+
+    [Test]
     public void VectorScoreQuery_ScoresInZeroToOneRange()
     {
         IndexDocuments(
@@ -70,13 +91,13 @@ public class VectorScoreQueryTests : VectorQueryTestBase
             Assert.That(scoreDoc.Score, Is.LessThanOrEqualTo(1f));
         }
 
-        // Identical vector => score 1.0, opposite => 0.0, orthogonal => 0.5
+        // Identical vector => score 1.0, opposite => 1/3, orthogonal => 0.5
         var scores = topDocs.ScoreDocs
             .Select(sd => (Id: searcher.Doc(sd.Doc).Get("id"), Score: sd.Score))
             .ToDictionary(x => x.Id, x => x.Score);
 
         Assert.That(scores["identical"], Is.EqualTo(1f).Within(0.01f));
-        Assert.That(scores["opposite"], Is.EqualTo(0f).Within(0.01f));
+        Assert.That(scores["opposite"], Is.EqualTo(1f / 3f).Within(0.01f));
         Assert.That(scores["orthogonal"], Is.EqualTo(0.5f).Within(0.01f));
     }
 

@@ -67,7 +67,9 @@ foreach (var scoreDoc in topDocs.ScoreDocs)
 | `KnnVectorQuery` | .NET 10+ | HNSW approximate nearest neighbor | Top-K nearest neighbor search |
 | `VectorScoreQuery` | All | Cosine re-scoring via `CustomScoreQuery` | Re-rank results from any Lucene query |
 
-The first three find the K most similar vectors and return them as results. `VectorScoreQuery` does the opposite — it takes an existing query that controls which documents match, and replaces the score with cosine similarity. This is useful when you already have a filter or full-text query selecting documents and want to rank them by vector similarity without a separate top-K pass.
+The first three find the K most similar vectors and return them as results. `VectorScoreQuery` does the opposite — it takes an existing query that controls which documents match, and replaces the score with one from cosine similarity. This is useful when you already have a filter or full-text query selecting documents and want to rank them by vector similarity without a separate top-K pass.
+
+All four give a document the same score for the same cosine similarity, `1 / (2 - cosine)`: 1 for the same direction, 0.5 at right angles, 1/3 for opposite. A cutoff tuned on one works on the others. (`KnnVectorQuery` with another `Distance` scores `1 / (1 + distance)`.) Before 2.1.1, `VectorScoreQuery` scored `(1 + cosine) / 2`.
 
 All four extend `Lucene.Net.Search.Query` and compose naturally with `BooleanQuery`.
 
